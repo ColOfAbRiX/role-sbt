@@ -39,4 +39,5 @@
   apt:
     name: "{% if sbt_global_version is defined %}sbt={{ sbt_global_version }}{% else %}sbt{% endif %}"
     state: present
+  when: sbt_current.rc != 0
   tags: sbt
