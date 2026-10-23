@@ -30,6 +30,16 @@ See `defaults/main.yml` for the full list of supported options and their descrip
 
 User-global SBT configuration appended to each user's `~/.sbt/global.sbt`. Use this to add custom SBT settings that apply per-user.
 
+Redirected caches on WSL: the role pre-creates every **absolute** directory path declared in `sbt_global_opts` (`global.base`, `boot.directory`, `coursier.home`, `ivy.home`) with the correct ownership before deploying the configuration. Relative or `~`-prefixed paths are left to sbt, which resolves them inside the user's home.
+
+```yaml
+sbt_global_opts:
+  global.base: "/var/cache/{{ lnx_user }}/.sbt"
+  boot.directory: "/var/cache/{{ lnx_user }}/.sbt/boot"
+  coursier.home: "/var/cache/{{ lnx_user }}/.cache/coursier"
+  ivy.home: "/var/cache/{{ lnx_user }}/.ivy2"
+```
+
 ## Example Playbook
 
 ### Basic installation
@@ -67,7 +77,7 @@ User-global SBT configuration appended to each user's `~/.sbt/global.sbt`. Use t
 |------|---------|
 | `/etc/sbt/sbtopts` | System-wide SBT options |
 | `~/.sbt/global.sbt` | Per-user global configuration |
-| `~/.sbt/sonatype_central_credentials` | Per-user Sonatype credentials |
+| `~/.sbt/sonatype_central_credentials` | Per-user Sonatype credentials (mode `0600`) |
 
 ## License
 

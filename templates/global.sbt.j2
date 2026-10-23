@@ -2,4 +2,6 @@
 // User credentials
 credentials += Credentials(new java.io.File("{{ user_home }}/.sbt/sonatype_central_credentials"))
 {% endif %}
-{{ sbt_global_config | default(omit) }}
+{% if sbt_global_config is defined and sbt_global_config | length > 0 %}
+{{ sbt_global_config }}
+{% endif %}

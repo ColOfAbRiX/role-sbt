@@ -1,6 +1,9 @@
 ---
+# Check the dpkg database instead of `which sbt`: with WSL interop enabled the
+# Windows PATH is appended and `which sbt` may resolve to a Windows sbt,
+# wrongly skipping the whole installation.
 - name: "Check if SBT is already installed"
-  ansible.builtin.command: "which sbt"
+  ansible.builtin.command: "dpkg-query -W -f='${db:Status-Abbrev}' sbt"
   failed_when: false
   register: sbt_current
   changed_when: false
@@ -39,5 +42,8 @@
   apt:
     name: "{% if sbt_global_version is defined %}sbt={{ sbt_global_version }}{% else %}sbt{% endif %}"
     state: present
+    # The repository may have been added by this very role, after the playbook
+    # pre_task refreshed the cache; refresh again to see the new packages.
+    update_cache: true
   when: sbt_current.rc != 0
   tags: sbt

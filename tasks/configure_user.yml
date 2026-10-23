@@ -29,6 +29,31 @@
     mode: "0755"
   tags: sbt
 
+- name: "Redirected SBT cache directories : {{ sbt_user.username }}"
+  vars:
+    sbt_cache_dir_keys:
+      - "global.base"
+      - "boot.directory"
+      - "coursier.home"
+      - "ivy.home"
+    sbt_cache_dirs: >-
+      {%- set dirs = [] -%}
+      {%- for key in sbt_cache_dir_keys -%}
+      {%- set path = sbt_global_opts[key] | default('') -%}
+      {%- if path.startswith('/') -%}{%- set _ = dirs.append(path) -%}{%- endif -%}
+      {%- endfor -%}
+      {{ dirs | unique | list }}
+  become: true
+  become_user: "{{ sbt_user.username }}"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ sbt_user.username }}"
+    group: "{{ sbt_user.username }}"
+    mode: "0755"
+  loop: "{{ sbt_cache_dirs }}"
+  tags: sbt
+
 - name: "User-global SBT configuration : {{ sbt_user.username }}"
   template:
     src: "global.sbt.j2"
@@ -46,7 +71,8 @@
     dest: "{{ sbt_user_dir }}/sonatype_central_credentials"
     owner: "{{ sbt_user.username }}"
     group: "{{ sbt_user.username }}"
-    mode: "0644"
+    mode: "0600"
+  no_log: true
   when:
     - sbt_user.sbt_sonatype is defined
   tags: sbt
