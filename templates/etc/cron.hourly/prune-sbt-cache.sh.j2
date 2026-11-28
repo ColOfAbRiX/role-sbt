@@ -1,0 +1,59 @@
+#!/bin/bash
+set -uo pipefail
+root="{{ sbt_user_projects_cache_dir }}"
+age={{ sbt_user_projects_cache_age_days }}
+{% raw %}
+log() {
+  logger -t prune-sbt-cache -p daemon.info -- "$@"
+}
+
+pathkey() {
+  printf '%s' "$1" | sed -e 's|^/||' -e 's|[^A-Za-z0-9._]|-|g' -e 's|-\{2,\}|-|g'
+}
+
+isbuild() {
+  [ -f "$1/build.sbt" ] || [ -f "$1/project/build.properties" ]
+}
+
+buildroot() {
+  [ -n "$1" ] || return 1
+  while [ "$1" != / ] && ! isbuild "$1"; do
+    set -- "$(dirname "$1")"
+  done
+  isbuild "$1" && printf '%s' "$1"
+}
+
+inuse=()
+for pid in $(pgrep -f sbt-launch || true); do
+  portfile=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^SBT_SERVER_SYS_PROPS_PORTFILE=//p')
+  case "$portfile" in
+    */project/target/active.json) build=${portfile%/project/target/active.json} ;;
+    *) build="" ;;
+  esac
+  [ -n "$build" ] || build=$(buildroot "$(readlink -f "/proc/$pid/cwd" 2>/dev/null)")
+  [ -n "$build" ] || continue
+  inuse+=("$(pathkey "$build")")
+done
+
+log "start: root=$root age=${age}d in-use=${#inuse[@]} keys=${inuse[*]:-none}"
+
+removed=0
+skipped=0
+while IFS= read -r -d '' d; do
+  key=$(basename "$d")
+  skip=false
+  for k in "${inuse[@]}"; do
+    case "$key" in
+      "$k"-sbt-*) skip=true; break ;;
+    esac
+  done
+  if $skip; then
+    skipped=$((skipped + 1))
+    log "skip (in use): $d"
+  else
+    rm -rf "$d" && removed=$((removed + 1)) && log "removed: $d"
+  fi
+done < <(find "$root" -mindepth 1 -maxdepth 1 -type d -mtime +$age -print0)
+
+log "end: removed=$removed skipped=$skipped"
+{% endraw %}

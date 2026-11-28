@@ -16,7 +16,11 @@
         sbt_user_dir: "{{ user_home }}/.sbt"
 
     - ansible.builtin.set_fact:
-        sbt_global_user_dir: '{{ sbt_global_opts["global.base"] | default(sbt_user_dir) }}'
+        sbt_global_user_dir: "{{ sbt_global_opts['global.base'] | default(sbt_user_dir) }}"
+
+    - ansible.builtin.set_fact:
+        sbt_user_projects_cache_dir: "{{ sbt_global_user_dir }}/projects"
+        sbt_user_projects_cache_age_days: "{{ sbt_user['projects_cache_age_days'] | default(14) }}"
 
   tags: sbt
 
@@ -29,7 +33,7 @@
     mode: "0755"
   tags: sbt
 
-- name: "Redirected SBT cache directories : {{ sbt_user.username }}"
+- name: "Redirected SBT cache directories for performance : {{ sbt_user.username }}"
   vars:
     sbt_cache_dir_keys:
       - "global.base"
@@ -52,6 +56,14 @@
     group: "{{ sbt_user.username }}"
     mode: "0755"
   loop: "{{ sbt_cache_dirs }}"
+  tags: sbt
+
+- name: "Script to prune stale sbt project caches : {{ sbt_user.username }}"
+  ansible.builtin.template:
+    src: etc/cron.hourly/prune-sbt-cache.sh.j2
+    dest: "/etc/cron.hourly/prune-sbt-cache-{{ sbt_user.username }}"
+    mode: "0755"
+  when: sbt_global_opts['global.base'] is defined
   tags: sbt
 
 - name: "User-global SBT configuration : {{ sbt_user.username }}"

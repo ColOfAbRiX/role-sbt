@@ -1,6 +1,23 @@
+{% if sbt_global_opts['global.base'] is defined %}
+// Custom WSL root output path to improve SBT performance in cross-filesystem operations
+val outRoot = new java.io.File("{{ sbt_user_projects_cache_dir }}")
+
+def pathKey(base: java.io.File): String =
+  base.getCanonicalPath
+    .replaceAll("^/+", "")
+    .replaceAll("[^A-Za-z0-9._]", "-")
+    .replaceAll("-{2,}", "-")
+
+Global / rootOutputDirectory :=
+  outRoot.toPath.resolve(
+    s"${pathKey((Global / appConfiguration).value.baseDirectory)}-sbt-${appConfiguration.value.provider.id.version}"
+  )
+
+{% endif %}
 {% if sbt_user.sbt_sonatype.username is defined and sbt_user.sbt_sonatype.password is defined %}
 // User credentials
-credentials += Credentials(new java.io.File("{{ user_home }}/.sbt/sonatype_central_credentials"))
+credentials += Credentials(new java.io.File("{{ sbt_user_dir }}/sonatype_central_credentials"))
+
 {% endif %}
 {% if sbt_global_config is defined and sbt_global_config | length > 0 %}
 {{ sbt_global_config }}
