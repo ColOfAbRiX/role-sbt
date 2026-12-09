@@ -17,23 +17,49 @@
         name: "{{ sbt_dependencies }}"
         state: present
 
+    - name: "Install gnupg"
+      ansible.builtin.package:
+        name: gnupg
+        state: present
+
+    - name: "Create APT keyrings directory"
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: "Download SBT Ubuntu GPG key"
+      ansible.builtin.get_url:
+        url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x2EE0EA64E40A89B84B2DF73499E82A75642AC823"
+        dest: /tmp/scala-sbt.asc
+        mode: "0644"
+
+    # apt-key was removed in Ubuntu 26, so the key is dearmored into a keyring
+    # referenced with signed-by
+    - name: "Install SBT Ubuntu GPG keyring"
+      ansible.builtin.command: "gpg --dearmor --yes --output /etc/apt/keyrings/scala-sbt.gpg /tmp/scala-sbt.asc"
+      args:
+        creates: /etc/apt/keyrings/scala-sbt.gpg
+
+    - name: "Remove downloaded SBT GPG key"
+      ansible.builtin.file:
+        path: /tmp/scala-sbt.asc
+        state: absent
+
     - name: "Add SBT repository"
-      lineinfile:
+      ansible.builtin.lineinfile:
         path: /etc/apt/sources.list.d/sbt.list
-        line: "deb https://repo.scala-sbt.org/scalasbt/debian all main"
+        line: "deb [signed-by=/etc/apt/keyrings/scala-sbt.gpg] https://repo.scala-sbt.org/scalasbt/debian all main"
         create: true
         state: present
 
     - name: "Add SBT legacy repository"
-      lineinfile:
+      ansible.builtin.lineinfile:
         path: /etc/apt/sources.list.d/sbt_legacy.list
-        line: "deb https://repo.scala-sbt.org/scalasbt/debian /"
+        line: "deb [signed-by=/etc/apt/keyrings/scala-sbt.gpg] https://repo.scala-sbt.org/scalasbt/debian /"
         create: true
-        state: present
-
-    - name: "Import SBT Ubuntu GPG key"
-      apt_key:
-        url: "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x2EE0EA64E40A89B84B2DF73499E82A75642AC823"
         state: present
   when: sbt_current.rc != 0
   tags: sbt
